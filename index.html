@@ -1069,7 +1069,7 @@
         evalLedger.snapshots.forEach(sn => snapByPairLeg.set(`${sn.pairId}::${a.id}`, sn));
 
         const evalNetPnL = +(evalLedger.bal - a.startBal).toFixed(2);
-        const evalToTarget = Math.max(0, +((a.startBal + a.targetProfit) - evalLedger.bal).toFixed(2));
+        const evalToTarget = Math.max(0, +((50000 + a.targetProfit) - evalLedger.bal).toFixed(2));
         const isPA = a.origin === 'DIRECT_PA' || evalNetPnL >= a.targetProfit;
         const evalBlown = !isPA && evalLedger.bufferLeft <= r.blownMaxBuf;
 
@@ -1544,7 +1544,7 @@
             : pv.status === 'BLOWN' ? 'Blown Eval Archive'
             : poolLabel(pv.poolId);
           const nextToPass = (!isPA && pv.status === 'ACTIVE')
-            ? Math.max(0, +((acc.startBal + acc.targetProfit) - pv.bal).toFixed(2))
+            ? Math.max(0, +((50000 + acc.targetProfit) - pv.bal).toFixed(2))
             : 0;
           return `
             <div class="p-3 rounded-xl border ${isWin ? 'bg-emerald-50/60 dark:bg-emerald-500/10 border-emerald-300/70 dark:border-emerald-500/35' : 'bg-rose-50/60 dark:bg-rose-500/10 border-rose-300/70 dark:border-rose-500/35'} space-y-1.5">
@@ -3377,11 +3377,16 @@
       totInp.value = acc.targetProfit;
       const updatePassLabel = () => {
         const tot = Math.max(1, Number(totInp.value) || 0);
-        passEl.textContent = `New PA Pass Balance: ${fmt(acc.startBal + tot)}`;
+        passEl.textContent = `New PA Pass Balance: ${fmt(50000 + tot)}`;
       };
       remInp.oninput = () => {
         const rem = Math.max(0, Number(remInp.value) || 0);
-        totInp.value = +((acc.evalBal + rem) - acc.startBal).toFixed(2);
+        totInp.value = +((acc.evalBal + rem) - 50000).toFixed(2);
+        updatePassLabel();
+      };
+      totInp.oninput = () => {
+        const tot = Math.max(1, Number(totInp.value) || 0);
+        remInp.value = Math.max(0, +((50000 + tot) - acc.evalBal).toFixed(2));
         updatePassLabel();
       };
       totInp.oninput = () => {
