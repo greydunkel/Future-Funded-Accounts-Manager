@@ -1,0 +1,1 @@
+Here's the Eval Hedge Manager link—no install needed. Your accounts, pools, and trade logs save automatically in this browser on this device (not shared with anyone else). Don't use Incognito/Private mode, and use Download JSON Backup in Settings before switching browsers or clearing site data.
