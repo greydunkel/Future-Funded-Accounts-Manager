@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eval Hedge Manager</title>
+  <title>Future Funded Accounts Manager</title>
   <!-- Inter & JetBrains Mono fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -60,7 +60,7 @@
           </svg>
         </div>
         <div>
-          <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">Eval Hedge Manager</h1>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">Future Funded Accounts Manager</h1>
           <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight hidden sm:block">$50k EOD Eval &amp; PA Pool Organizer</p>
         </div>
       </div>
@@ -871,7 +871,8 @@
           origin: a.origin === 'DIRECT_PA' ? 'DIRECT_PA' : 'EVAL',
           seedPnL: isFinite(Number(a.seedPnL)) ? Number(a.seedPnL) : 0,
           seedHwm: isFinite(Number(a.seedHwm)) ? Number(a.seedHwm) : Math.max(1, Number(a.startBal) || 50000),
-          lastActivityDate: a.lastActivityDate || null
+          lastActivityDate: a.lastActivityDate || null,
+          manualPoolId: a.manualPoolId || null
         })) : [],
         pairs: Array.isArray(raw.pairs) ? raw.pairs.map(p => ({
           id: String(p.id),
@@ -1119,7 +1120,9 @@
           poolId = null;
         } else {
           status = 'ACTIVE';
-          poolId = classifyEvalPool({ netPnL: evalNetPnL, bufferLeft: evalLedger.bufferLeft });
+          poolId = (a.manualPoolId && POOL_DEFS.some(p => p.id === a.manualPoolId && p.stage === 'EVAL'))
+            ? a.manualPoolId
+            : classifyEvalPool({ netPnL: evalNetPnL, bufferLeft: evalLedger.bufferLeft });
         }
 
         const obj = {
@@ -2030,36 +2033,45 @@
               ['closer', 'Closer to PA ($3k left)'],
               ['recovery', 'Needs Recovery ($4.5k left)']
             ].map(([k, lbl]) => `
-              <button type="button" data-sub500="${k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${ui.sub500 === k ? 'bg-amber-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${lbl}</button>
+              <button type="button" data-sub500="${k}" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition cursor-pointer ${
+                ui.sub500 === k
+                  ? 'bg-amber-600 text-white border-amber-600'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }">${esc(lbl)}</button>
             `).join('')}
           </div>
         ` : def.id === 'pa' ? `
           <div class="flex items-center gap-1.5 flex-wrap">
             ${[
               ['all', 'All PAs'],
-              ['full', 'Full Buffer (≥$1,950)'],
-              ['low', 'Reduced Buffer (<$1,950)']
+              ['full', 'Full Buf ($1,950+)'],
+              ['low', 'Reduced Buf (<$1,950)']
             ].map(([k, lbl]) => `
-              <button type="button" data-subpa="${k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${ui.subPA === k ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${lbl}</button>
+              <button type="button" data-subpa="${k}" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition cursor-pointer ${
+                ui.subPA === k
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }">${esc(lbl)}</button>
             `).join('')}
           </div>
         ` : '';
 
-        const selectedBar = selIds.length > 0 ? `
-          <div class="mx-4 mt-3 p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/40 flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2 flex-wrap text-xs">
-              <span class="font-bold text-indigo-700 dark:text-indigo-300">Selected (${selIds.length}/2):</span>
-              ${selIds.map(id => `<span class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-500/30 font-mono font-bold">${esc(id)}</span>`).join('')}
-              ${sameFirmSel ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-[10.5px] font-bold">⚠ Same Firm</span>' : ''}
+        const selectedBar = selIds.length ? `
+          <div class="px-4 py-2.5 bg-indigo-50/80 dark:bg-indigo-500/10 border-b border-indigo-200/70 dark:border-indigo-500/30 flex items-center justify-between gap-2 flex-wrap text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-indigo-800 dark:text-indigo-200">Selected (${selIds.length}/2):</span>
+              ${selA ? `<span class="inline-flex items-center gap-1 font-mono font-bold">${firmBadgeHTML(selA.firmId)}${esc(selA.id)}</span>` : ''}
+              ${selB ? `<span class="text-slate-400">vs</span><span class="inline-flex items-center gap-1 font-mono font-bold">${firmBadgeHTML(selB.firmId)}${esc(selB.id)}</span>` : ''}
+              ${sameFirmSel ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 text-[10.5px] font-bold">⚠ Same Firm</span>' : ''}
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" data-clear-sel="${esc(def.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold cursor-pointer">Clear</button>
-              <button type="button" data-hedge-sel="${esc(def.id)}" ${selIds.length !== 2 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-bold cursor-pointer">⚡ Hedge Selected Pair</button>
+              <button type="button" data-clear-sel="${esc(def.id)}" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold cursor-pointer">Clear</button>
+              <button type="button" data-hedge-sel="${esc(def.id)}" ${selIds.length < 2 ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-bold cursor-pointer">Hedge Selected</button>
             </div>
           </div>
         ` : '';
 
-        const cards = visible.length ? visible.map(a => {
+        const renderAccountCard = (a) => {
           const isSel = selIds.includes(a.id);
           const isPA = def.id === 'pa';
           const tag500 = def.id === 'buf500'
@@ -2073,7 +2085,8 @@
           const inactTag = inactivityBadgeHTML(a);
 
           return `
-            <div class="p-3 rounded-xl border transition ${isSel
+            <div draggable="${!isPA ? 'true' : 'false'}" data-drag-acc="${esc(a.id)}" data-drag-stage="${def.stage}"
+              class="p-3 rounded-xl border transition ${!isPA ? 'cursor-grab active:cursor-grabbing' : ''} ${isSel
               ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-500/10 ring-1 ring-indigo-500/40'
               : a.locked
                 ? 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 opacity-80'
@@ -2086,6 +2099,7 @@
                       ${firmBadgeHTML(a.firmId)}
                       <span class="font-mono text-xs font-extrabold">${esc(a.id)}</span>
                       ${tag500}${paTag}${inactTag}
+                      ${!isPA && a.manualPoolId ? `<button type="button" data-reset-pool="${esc(a.id)}" title="Manually moved — click to return to auto pool" class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 cursor-pointer">Moved ×</button>` : ''}
                       ${a.locked ? '<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">LOCKED</span>' : ''}
                     </div>
                   </div>
@@ -2120,14 +2134,43 @@
               </div>
             </div>
           `;
-        }).join('') : `
-          <div class="col-span-full py-6 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-            ${allInPool.length && !showLocked ? `All ${allInPool.length} account(s) in this pool are locked. Toggle <strong>Show Locked (${lockedAll.length})</strong> above to view.` : `No accounts currently qualify for ${esc(def.title)}.`}
-          </div>
-        `;
+        };
+
+        // Build firm columns (e.g. Lucid | Topstep | Tradeify)
+        const gridColsClass = state.firms.length === 1
+          ? 'grid-cols-1'
+          : state.firms.length === 2
+            ? 'grid-cols-1 md:grid-cols-2'
+            : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+
+        const cards = visible.length
+          ? state.firms.map(firm => {
+              const firmAccs = visible.filter(a => a.firmId === firm.id);
+              return `
+                <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/35 p-2.5 space-y-2 min-w-0">
+                  <div class="flex items-center justify-between px-1 pb-1.5 border-b border-slate-200/70 dark:border-slate-800">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background:${esc(firm.color)}"></span>
+                      <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${esc(firm.name)}</span>
+                    </div>
+                    <span class="text-[10.5px] font-mono font-bold text-slate-500 dark:text-slate-400">${firmAccs.length}</span>
+                  </div>
+                  <div class="space-y-2">
+                    ${firmAccs.length
+                      ? firmAccs.map(renderAccountCard).join('')
+                      : `<div class="py-5 px-2 rounded-lg border border-dashed border-slate-200 dark:border-slate-800/80 text-center text-[11px] text-slate-400">No ${esc(firm.name)} accounts</div>`}
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `
+            <div class="col-span-full py-6 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              ${allInPool.length && !showLocked ? `All ${allInPool.length} account(s) in this pool are locked. Toggle <strong>Show Locked (${lockedAll.length})</strong> above to view.` : `No accounts currently qualify for ${esc(def.title)}.`}
+            </div>
+          `;
 
         return `
-          <section id="pool-card-${esc(def.id)}" class="rounded-2xl bg-white dark:bg-slate-900 border ${st.border} shadow-xs overflow-hidden">
+          <section id="pool-card-${esc(def.id)}" data-drop-pool="${esc(def.id)}" data-drop-stage="${def.stage}" class="rounded-2xl bg-white dark:bg-slate-900 border ${st.border} shadow-xs overflow-hidden transition-all">
             <div class="px-4 sm:px-5 py-3.5 ${st.header} border-b border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
@@ -2145,7 +2188,7 @@
               </div>
             </div>
             ${selectedBar}
-            <div class="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            <div class="p-4 grid ${gridColsClass} gap-3 items-start">
               ${cards}
             </div>
           </section>
@@ -2279,6 +2322,59 @@
         saveState(); render();
         toast(`Marked ${raw.id} active today (${raw.lastActivityDate}).`);
       }));
+      root.querySelectorAll('[data-reset-pool]').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const raw = state.accounts.find(a => a.id === b.dataset.resetPool);
+        if (!raw) return;
+        raw.manualPoolId = null;
+        saveState(); render();
+        toast(`${raw.id} returned to auto-classified pool.`, 'info');
+      }));
+
+      // Drag & Drop eval accounts between pools
+      let draggedAccId = null;
+      root.querySelectorAll('[data-drag-acc]').forEach(card => {
+        if (card.dataset.dragStage === 'PA') return;
+        card.addEventListener('dragstart', (e) => {
+          draggedAccId = card.dataset.dragAcc;
+          e.dataTransfer.setData('text/plain', draggedAccId);
+          e.dataTransfer.effectAllowed = 'move';
+          card.classList.add('opacity-50', 'scale-[0.98]');
+        });
+        card.addEventListener('dragend', () => {
+          draggedAccId = null;
+          card.classList.remove('opacity-50', 'scale-[0.98]');
+          root.querySelectorAll('[data-drop-pool]').forEach(sec => sec.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2'));
+        });
+      });
+      root.querySelectorAll('[data-drop-pool]').forEach(sec => {
+        if (sec.dataset.dropStage === 'PA') return;
+        sec.addEventListener('dragover', (e) => {
+          if (!draggedAccId) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          sec.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2');
+        });
+        sec.addEventListener('dragleave', (e) => {
+          if (!sec.contains(e.relatedTarget)) {
+            sec.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
+          }
+        });
+        sec.addEventListener('drop', (e) => {
+          e.preventDefault();
+          sec.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
+          const accId = e.dataTransfer.getData('text/plain') || draggedAccId;
+          const targetPoolId = sec.dataset.dropPool;
+          if (!accId || !targetPoolId) return;
+          const raw = state.accounts.find(a => a.id === accId);
+          if (!raw) return;
+          const autoPool = classifyEvalPool(computed.map.get(accId));
+          raw.manualPoolId = (targetPoolId === autoPool) ? null : targetPoolId;
+          saveState();
+          render();
+          toast(`Moved ${accId} to ${poolLabel(targetPoolId)}.`);
+        });
+      });
       root.querySelector('#btn-empty-add')?.addEventListener('click', openAddAccountModal);
       const loadDemo = () => {
         state = buildDemoState();
